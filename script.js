@@ -32,6 +32,17 @@ let rottenStrawberry;
 let score = 0;
 let lives = 5;
 
+// HIGH SCORE VARIABLES
+let highScore = 0;
+let highScoreStorageKey = "berryCatchHighScore";
+
+// COMBO VARIABLES
+let comboStreak = 0;
+let comboBonus = false;
+let comboBonusStartTime = 0;
+let comboBonusX = 0;
+let comboBonusY = 0;
+
 let gameState = "start";
 
 let loadingStartTime;
@@ -56,9 +67,15 @@ let affirmation = "";
 
 let minimumBerryDistance = 110;
 
-// Day-to-night transition
-let nightTransitionStart = null;
-let nightTransitionDuration = 1800;
+// PAUSE VARIABLES
+let pauseStartTime = 0;
+
+// DAY/NIGHT TRANSITION VARIABLES
+let currentBackgroundMode = "day";
+let targetBackgroundMode = "day";
+let backgroundTransitionStart = 0;
+let backgroundTransitionDuration = 2000;
+let backgroundTransitioning = false;
 
 
 /* PRELOAD */
@@ -83,6 +100,8 @@ function setup() {
 
   textAlign(CENTER, CENTER);
   imageMode(CENTER);
+
+  loadHighScore();
 
   catcher = {
     x: width / 2,
@@ -111,57 +130,60 @@ function setup() {
 }
 
 
+/* HIGH SCORE SYSTEM */
+function loadHighScore() {
+  try {
+    let savedScore = localStorage.getItem(highScoreStorageKey);
+
+    if (savedScore !== null) {
+      highScore = Number(savedScore) || 0;
+    }
+  } catch (error) {
+    highScore = 0;
+  }
+}
+
+
+function updateHighScore() {
+  if (score > highScore) {
+    highScore = score;
+
+    try {
+      localStorage.setItem(
+        highScoreStorageKey,
+        highScore.toString()
+      );
+    } catch (error) {
+      // The game can still run if browser storage is unavailable.
+    }
+  }
+}
+
+
+/* ADD POINTS */
+function addPoints(points) {
+  score += points;
+  updateHighScore();
+}
+
+
 /* DRAW */
 function draw() {
   imageMode(CORNER);
 
-  // Gameplay background
   if (gameState === "playing") {
+    updateBackgroundTransition();
+    drawGameplayBackground();
 
-    if (score >= 30) {
-
-      // Start the transition once, when the score reaches 30.
-      if (nightTransitionStart === null) {
-        nightTransitionStart = millis();
-      }
-
-      let elapsed = millis() - nightTransitionStart;
-
-      let transitionProgress = constrain(
-        elapsed / nightTransitionDuration,
-        0,
-        1
-      );
-
-      let nightAlpha = transitionProgress * 255;
-
-      // Draw daytime background first.
-      if (dayBackgroundImg) {
-        image(dayBackgroundImg, 0, 0, width, height);
-      } else {
-        background(255, 240, 246);
-      }
-
-      // Gradually fade in nighttime background.
-      if (nightBackgroundImg) {
-        tint(255, nightAlpha);
-        image(nightBackgroundImg, 0, 0, width, height);
-        noTint();
-      }
-
+  } else if (gameState === "paused") {
+    // Keep the regular background behind the pause menu.
+    if (backgroundImg) {
+      image(backgroundImg, 0, 0, width, height);
     } else {
-
-      // Keep daytime background before 30 points.
-      if (dayBackgroundImg) {
-        image(dayBackgroundImg, 0, 0, width, height);
-      } else {
-        background(255, 240, 246);
-      }
+      background(255, 240, 246);
     }
 
   } else {
-
-    // All other screens keep their original background.
     if (backgroundImg) {
       image(backgroundImg, 0, 0, width, height);
     } else {
@@ -189,9 +211,75 @@ function draw() {
   } else if (gameState === "playing") {
     playGame();
 
+  } else if (gameState === "paused") {
+    drawPauseScreen();
+
   } else if (gameState === "gameover") {
     drawGameOverScreen();
   }
+}
+
+
+/* DAY/NIGHT BACKGROUND SYSTEM */
+function updateBackgroundTransition() {
+  let cycle = floor(score / 30);
+  let desiredBackground = cycle % 2 === 0 ? "day" : "night";
+
+  if (
+    desiredBackground !== targetBackgroundMode &&
+    !backgroundTransitioning
+  ) {
+    targetBackgroundMode = desiredBackground;
+    backgroundTransitionStart = millis();
+    backgroundTransitioning = true;
+  }
+
+  if (backgroundTransitioning) {
+    let elapsed = millis() - backgroundTransitionStart;
+
+    if (elapsed >= backgroundTransitionDuration) {
+      currentBackgroundMode = targetBackgroundMode;
+      backgroundTransitioning = false;
+    }
+  }
+}
+
+
+function drawGameplayBackground() {
+  let currentImage =
+    currentBackgroundMode === "day"
+      ? dayBackgroundImg
+      : nightBackgroundImg;
+
+  let targetImage =
+    targetBackgroundMode === "day"
+      ? dayBackgroundImg
+      : nightBackgroundImg;
+
+  if (currentImage) {
+    tint(255, 255);
+    image(currentImage, 0, 0, width, height);
+  }
+
+  if (backgroundTransitioning) {
+    let elapsed = millis() - backgroundTransitionStart;
+
+    let progress = constrain(
+      elapsed / backgroundTransitionDuration,
+      0,
+      1
+    );
+
+    let smoothProgress = progress * progress * (3 - 2 * progress);
+
+    if (targetImage) {
+      tint(255, smoothProgress * 255);
+      image(targetImage, 0, 0, width, height);
+      noTint();
+    }
+  }
+
+  noTint();
 }
 
 
@@ -199,7 +287,7 @@ function draw() {
 function drawStartScreen() {
   fill(255, 245, 250);
   noStroke();
-  rect(15, 65, 370, 265, 20);
+  rect(15, 65, 370, 285, 20);
 
   textFont("Fredoka");
   textStyle(BOLD);
@@ -215,17 +303,23 @@ function drawStartScreen() {
 
   textSize(14);
   fill("#754b5c");
-  text("Catch the strawberries!", width / 2, 245);
-  text("Avoid the rotten ones!", width / 2, 267);
+  text("Catch the strawberries!", width / 2, 235);
+  text("Avoid the rotten ones!", width / 2, 257);
+
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(16);
+  fill("#d93670");
+  text("PERSONAL BEST: " + highScore, width / 2, 282);
 
   fill("#e85d8c");
-  rect(115, 290, 170, 43, 15);
+  rect(115, 305, 170, 43, 15);
 
   textFont("Fredoka");
   textStyle(BOLD);
   textSize(19);
   fill("white");
-  text("START GAME", width / 2, 312);
+  text("START GAME", width / 2, 327);
 }
 
 
@@ -297,6 +391,13 @@ function drawCharacterSelectScreen() {
       text("Hamster", cardX + cardWidth / 2, cardY + 140);
       text("Buddy", cardX + cardWidth / 2, cardY + 154);
     }
+
+    if (selectedCharacter === i) {
+      fill("#d93670");
+      textFont("Fredoka");
+      textSize(12);
+      text("SELECTED", cardX + cardWidth / 2, cardY + 179);
+    }
   }
 
   noStroke();
@@ -315,102 +416,100 @@ function drawCharacterSelectScreen() {
 function drawDifficultySelectScreen() {
   fill(255, 245, 250);
   noStroke();
-  rect(25, 35, 350, 330, 20);
+  rect(25, 25, 350, 355, 20);
 
   fill("#d93670");
   textFont("Fredoka");
   textStyle(BOLD);
-  textSize(30);
-  text("Choose Difficulty", width / 2, 85);
+  textSize(29);
+  text("Choose Difficulty", width / 2, 70);
 
   textFont("Quicksand");
   textStyle(NORMAL);
-  textSize(14);
+  textSize(13);
   fill("#754b5c");
-  text("How challenging should your game be?", width / 2, 115);
+  text("How challenging should your game be?", width / 2, 98);
 
   let difficulties = [
     {
       name: "EASY",
-      description: "Slower falling strawberries",
-      y: 150,
+      description: "Original falling speed",
+      y: 125,
       color: "#86bd91"
     },
     {
       name: "MEDIUM",
       description: "A balanced challenge",
-      y: 215,
+      y: 190,
       color: "#e9a45f"
     },
     {
       name: "HARD",
       description: "Faster falling strawberries",
-      y: 280,
+      y: 255,
       color: "#e5788e"
     }
   ];
 
   for (let i = 0; i < difficulties.length; i++) {
     let difficulty = difficulties[i];
+    let isSelected =
+      selectedDifficulty === difficulty.name.toLowerCase();
 
-    if (selectedDifficulty === difficulty.name.toLowerCase()) {
+    if (isSelected) {
       stroke("#d93670");
       strokeWeight(3);
     } else {
-      noStroke();
+      stroke("#f3b5ca");
+      strokeWeight(1);
     }
 
     fill(difficulty.color);
-    rect(65, difficulty.y, 270, 52, 12);
+    rect(65, difficulty.y, 270, 58, 12);
 
-    // Difficulty name
     noStroke();
+
     fill("white");
     textFont("Fredoka");
     textStyle(BOLD);
-    textSize(18);
-    text(difficulty.name, width / 2, difficulty.y + 17);
+    textSize(17);
+    text(difficulty.name, width / 2, difficulty.y + 14);
 
-    // Difficulty description
     textFont("Quicksand");
     textStyle(NORMAL);
     textSize(11);
-    text(difficulty.description, width / 2, difficulty.y + 37);
+    text(difficulty.description, width / 2, difficulty.y + 33);
 
-    // Selected label stays INSIDE the card.
-    if (selectedDifficulty === difficulty.name.toLowerCase()) {
-      fill("#754b5c");
+    if (isSelected) {
+      fill("white");
       textFont("Fredoka");
       textStyle(BOLD);
       textSize(9);
-      textAlign(RIGHT, CENTER);
-      text("SELECTED", 322, difficulty.y + 12);
-      textAlign(CENTER, CENTER);
+      text("✓ SELECTED", width / 2, difficulty.y + 49);
     }
   }
 
   noStroke();
   fill("#e85d8c");
-  rect(115, 340, 170, 35, 12);
+  rect(115, 335, 170, 38, 12);
 
   fill("white");
   textFont("Fredoka");
   textStyle(BOLD);
-  textSize(17);
-  text("PLAY", width / 2, 357);
+  textSize(18);
+  text("PLAY", width / 2, 354);
 }
 
 
 /* APPLY DIFFICULTY */
 function applyDifficulty() {
   if (selectedDifficulty === "easy") {
-    // Restored to the original speed.
     strawberrySpeed = 3;
     rottenSpeed = 3;
 
   } else if (selectedDifficulty === "medium") {
-    strawberrySpeed = 3;
-    rottenSpeed = 3;
+    strawberrySpeed = 4;
+    rottenSpeed = 4;
 
   } else if (selectedDifficulty === "hard") {
     strawberrySpeed = 5;
@@ -466,7 +565,6 @@ function drawPreparationScreen() {
   textSize(27);
   text("Get Ready!", width / 2, 100);
 
-  // White countdown timer
   textFont("Quicksand");
   textStyle(BOLD);
   textSize(20);
@@ -527,18 +625,26 @@ function playGame() {
     );
   }
 
-  // Catch fresh strawberry
+  // CATCH FRESH STRAWBERRY
   if (isColliding(catcher, fallingObject)) {
-    score++;
+    addPoints(1);
+
+    comboStreak++;
 
     plusOne = true;
     plusOneX = fallingObject.x;
     plusOneY = fallingObject.y;
     animationStartTime = millis();
 
-    resetFreshStrawberry();
+    // Every 5 consecutive catches awards 5 bonus points.
+    if (comboStreak % 5 === 0) {
+      addPoints(5);
 
-    if (score > 0 && score % 5 === 0) {
+      comboBonus = true;
+      comboBonusStartTime = millis();
+      comboBonusX = fallingObject.x;
+      comboBonusY = fallingObject.y;
+
       affirmation = random([
         "You're doing amazing!",
         "Keep shining!",
@@ -548,39 +654,161 @@ function playGame() {
         "Keep growing!"
       ]);
     }
-  }
 
-  // Catch rotten strawberry
-  if (isColliding(catcher, rottenStrawberry)) {
-    loseLife(rottenStrawberry.x, rottenStrawberry.y);
-    resetRottenStrawberry();
-  }
-
-  // Miss fresh strawberry
-  if (fallingObject.y - fallingObject.h / 2 > height) {
-    loseLife(fallingObject.x, height - 15);
     resetFreshStrawberry();
   }
 
-  // Missed rotten strawberries do not cost a life
+  // CATCH ROTTEN STRAWBERRY
+  if (isColliding(catcher, rottenStrawberry)) {
+    loseLife(rottenStrawberry.x, rottenStrawberry.y);
+
+    comboStreak = 0;
+
+    resetRottenStrawberry();
+  }
+
+  // MISS FRESH STRAWBERRY
+  if (fallingObject.y - fallingObject.h / 2 > height) {
+    loseLife(fallingObject.x, height - 15);
+
+    comboStreak = 0;
+
+    resetFreshStrawberry();
+  }
+
+  // MISSING ROTTEN STRAWBERRIES DOES NOT COST A LIFE.
   if (rottenStrawberry.y - rottenStrawberry.h / 2 > height) {
     resetRottenStrawberry();
   }
 
   drawScoreboard();
   drawAnimations();
+  drawComboBonus();
 
-  // White affirmations
   if (affirmation !== "") {
     fill("white");
     textFont("Fredoka");
     textStyle(BOLD);
     textSize(16);
-    text(affirmation, width / 2, 65);
+    text(affirmation, width / 2, 105);  
   }
 
   if (lives <= 0) {
     gameState = "gameover";
+  }
+}
+
+
+/* PAUSE MENU */
+function drawPauseScreen() {
+  // Dim the background.
+  fill(70, 30, 50, 150);
+  noStroke();
+  rect(0, 0, width, height);
+
+  // Pause menu panel.
+  fill(255, 245, 250);
+  rect(45, 65, 310, 270, 20);
+
+  fill("#d93670");
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(35);
+  text("PAUSED", width / 2, 110);
+
+  fill("#754b5c");
+  textFont("Quicksand");
+  textStyle(NORMAL);
+  textSize(15);
+  text("Take a berry break!", width / 2, 150);
+
+  // Resume button.
+  fill("#e85d8c");
+  rect(105, 185, 190, 45, 14);
+
+  fill("white");
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(19);
+  text("RESUME", width / 2, 208);
+
+  // Restart button.
+  fill("#c77b9b");
+  rect(105, 245, 190, 45, 14);
+
+  fill("white");
+  textSize(19);
+  text("RESTART", width / 2, 268);
+
+  fill("#754b5c");
+  textFont("Quicksand");
+  textStyle(NORMAL);
+  textSize(12);
+  text("Press P to resume", width / 2, 315);
+}
+
+
+/* PAUSE AND RESUME CONTROLS */
+function keyPressed() {
+  if (key === "p" || key === "P") {
+    if (gameState === "playing") {
+      pauseGame();
+
+    } else if (gameState === "paused") {
+      resumeGame();
+    }
+  }
+}
+
+
+function pauseGame() {
+  if (gameState !== "playing") {
+    return;
+  }
+
+  pauseStartTime = millis();
+  gameState = "paused";
+}
+
+
+function resumeGame() {
+  if (gameState !== "paused") {
+    return;
+  }
+
+  let pausedDuration = millis() - pauseStartTime;
+
+  // Freeze the day/night transition timer while paused.
+  if (backgroundTransitioning) {
+    backgroundTransitionStart += pausedDuration;
+  }
+
+  // Freeze the floating score animations while paused.
+  animationStartTime += pausedDuration;
+  comboBonusStartTime += pausedDuration;
+
+  gameState = "playing";
+}
+
+
+/* COMBO BONUS ANIMATION */
+function drawComboBonus() {
+  let elapsed = millis() - comboBonusStartTime;
+
+  if (comboBonus && elapsed < 1100) {
+    fill("#ffd700");
+    textFont("Fredoka");
+    textStyle(BOLD);
+    textSize(22);
+
+    text(
+      "+5 COMBO BONUS!",
+      comboBonusX,
+      comboBonusY - elapsed / 25
+    );
+
+  } else {
+    comboBonus = false;
   }
 }
 
@@ -669,16 +897,31 @@ function loseLife(x, y) {
 function drawScoreboard() {
   fill("white");
   noStroke();
-  rect(8, 8, 115, 45, 10);
+  rect(8, 8, 145, 68, 10);
 
   fill("#d93670");
   textFont("Fredoka");
   textStyle(BOLD);
-  textSize(16);
+  textSize(14);
   textAlign(LEFT, CENTER);
 
   text("Score: " + score, 17, 22);
   text("Lives: " + lives, 17, 41);
+
+  let comboProgress = comboStreak % 5;
+  let catchesUntilBonus = 5 - comboProgress;
+
+  textSize(12);
+
+  if (comboStreak > 0) {
+    text(
+      "Combo: " + comboStreak + " | Next bonus: " + catchesUntilBonus,
+      17,
+      61
+    );
+  } else {
+    text("Combo: 0 | Next bonus: 5", 17, 61);
+  }
 
   textAlign(CENTER, CENTER);
 }
@@ -716,57 +959,65 @@ function drawAnimations() {
 function drawGameOverScreen() {
   fill(255, 245, 250);
   noStroke();
-  rect(35, 55, 330, 300, 20);
+  rect(35, 45, 330, 315, 20);
 
   fill("#d93670");
   textFont("Fredoka");
   textStyle(BOLD);
   textSize(35);
-  text("Game Over!", width / 2, 105);
+  text("Game Over!", width / 2, 88);
 
   textFont("Quicksand");
   textStyle(BOLD);
   textSize(21);
   fill("#754b5c");
-  text("Final Score: " + score, width / 2, 155);
+  text("Final Score: " + score, width / 2, 137);
 
-  textSize(16);
-  text("You used all your lives!", width / 2, 185);
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(18);
+  fill("#d93670");
+  text("PERSONAL BEST: " + highScore, width / 2, 175);
+
+  textFont("Quicksand");
+  textStyle(NORMAL);
+  textSize(15);
+  fill("#754b5c");
+  text("You used all your lives!", width / 2, 205);
 
   fill("#e85d8c");
-  rect(105, 215, 190, 42, 15);
+  rect(105, 230, 190, 42, 15);
 
   fill("white");
   textFont("Fredoka");
   textStyle(BOLD);
   textSize(18);
-  text("TRY AGAIN", width / 2, 236);
+  text("TRY AGAIN", width / 2, 251);
 
   fill("#c77b9b");
-  rect(75, 275, 250, 42, 15);
+  rect(75, 285, 250, 42, 15);
 
   fill("white");
   textSize(17);
-  text("CHANGE CHARACTER", width / 2, 296);
+  text("CHANGE CHARACTER", width / 2, 306);
 }
 
 
 /* MOUSE CONTROLS */
 function mousePressed() {
-
-  // Home screen
+  // HOME SCREEN
   if (gameState === "start") {
     if (
       mouseX > 115 &&
       mouseX < 285 &&
-      mouseY > 290 &&
-      mouseY < 333
+      mouseY > 305 &&
+      mouseY < 348
     ) {
       gameState = "characterSelect";
     }
   }
 
-  // Character selection
+  // CHARACTER SELECTION
   else if (gameState === "characterSelect") {
     let cardY = 105;
 
@@ -793,17 +1044,16 @@ function mousePressed() {
     }
   }
 
-  // Difficulty selection
+  // DIFFICULTY SELECTION
   else if (gameState === "difficultySelect") {
     if (mouseX > 65 && mouseX < 335) {
-
-      if (mouseY > 150 && mouseY < 202) {
+      if (mouseY > 125 && mouseY < 183) {
         selectedDifficulty = "easy";
 
-      } else if (mouseY > 215 && mouseY < 267) {
+      } else if (mouseY > 190 && mouseY < 248) {
         selectedDifficulty = "medium";
 
-      } else if (mouseY > 280 && mouseY < 332) {
+      } else if (mouseY > 255 && mouseY < 313) {
         selectedDifficulty = "hard";
       }
     }
@@ -811,29 +1061,51 @@ function mousePressed() {
     if (
       mouseX > 115 &&
       mouseX < 285 &&
-      mouseY > 340 &&
-      mouseY < 375
+      mouseY > 335 &&
+      mouseY < 373
     ) {
       startGame();
     }
   }
 
-  // Game over buttons
-  else if (gameState === "gameover") {
-
+  // PAUSE MENU BUTTONS
+  else if (gameState === "paused") {
+    // RESUME BUTTON
     if (
       mouseX > 105 &&
       mouseX < 295 &&
-      mouseY > 215 &&
-      mouseY < 257
+      mouseY > 185 &&
+      mouseY < 230
+    ) {
+      resumeGame();
+    }
+
+    // RESTART BUTTON
+    else if (
+      mouseX > 105 &&
+      mouseX < 295 &&
+      mouseY > 245 &&
+      mouseY < 290
+    ) {
+      restartGame();
+    }
+  }
+
+  // GAME OVER BUTTONS
+  else if (gameState === "gameover") {
+    if (
+      mouseX > 105 &&
+      mouseX < 295 &&
+      mouseY > 230 &&
+      mouseY < 272
     ) {
       restartGame();
 
     } else if (
       mouseX > 75 &&
       mouseX < 325 &&
-      mouseY > 275 &&
-      mouseY < 317
+      mouseY > 285 &&
+      mouseY < 327
     ) {
       gameState = "characterSelect";
     }
@@ -849,11 +1121,15 @@ function startGame() {
 
   plusOne = false;
   minusOne = false;
+  comboBonus = false;
 
-  // Reset the night transition for every new game.
-  nightTransitionStart = null;
+  comboStreak = 0;
 
   applyDifficulty();
+
+  currentBackgroundMode = "day";
+  targetBackgroundMode = "day";
+  backgroundTransitioning = false;
 
   resetFreshStrawberry();
   resetRottenStrawberry();
@@ -863,6 +1139,7 @@ function startGame() {
   gameState = "loading";
   loadingStartTime = millis();
 }
+
 
 /* RESTART GAME */
 function restartGame() {
