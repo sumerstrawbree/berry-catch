@@ -70,6 +70,12 @@ let minimumBerryDistance = 110;
 // PAUSE VARIABLES
 let pauseStartTime = 0;
 
+// TIMER VARIABLES
+let gameTimeLimit = 90;
+let remainingTime = 90;
+let timerLastUpdate = 0;
+let gameOverReason = "lives";
+
 // DAY/NIGHT TRANSITION VARIABLES
 let currentBackgroundMode = "day";
 let targetBackgroundMode = "day";
@@ -176,7 +182,6 @@ function draw() {
     drawGameplayBackground();
 
   } else if (gameState === "paused") {
-    // Keep the regular background behind the pause menu.
     if (backgroundImg) {
       image(backgroundImg, 0, 0, width, height);
     } else {
@@ -575,6 +580,9 @@ function drawPreparationScreen() {
   }
 
   if (elapsed >= preparationDuration) {
+    // The 90-second timer starts when actual gameplay begins.
+    remainingTime = gameTimeLimit;
+    timerLastUpdate = millis();
     gameState = "playing";
   }
 }
@@ -596,8 +604,73 @@ function drawCatcher() {
 }
 
 
+/* UPDATE GAME TIMER */
+function updateGameTimer() {
+  let currentTime = millis();
+  let elapsed = currentTime - timerLastUpdate;
+
+  timerLastUpdate = currentTime;
+
+  remainingTime -= elapsed / 1000;
+  remainingTime = max(0, remainingTime);
+
+  if (remainingTime <= 0) {
+    remainingTime = 0;
+    gameOverReason = "time";
+    gameState = "gameover";
+  }
+}
+
+
+/* TIMER DISPLAY */
+function drawGameTimer() {
+  let displayedTime = ceil(remainingTime);
+
+  let minutes = floor(displayedTime / 60);
+  let seconds = displayedTime % 60;
+
+  let formattedTime =
+    minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+
+  fill(255, 245, 250);
+  noStroke();
+  rect(175, 8, 75, 34, 10);
+
+  if (displayedTime <= 15) {
+    fill("#e53950");
+  } else {
+    fill("#d93670");
+  }
+
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(17);
+  text(formattedTime, 212, 25);
+}
+
+
+/* PAUSE BUTTON */
+function drawPauseButton() {
+  fill("#c77b9b");
+  noStroke();
+  rect(320, 8, 72, 34, 10);
+
+  fill("white");
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(14);
+  text("PAUSE", 356, 25);
+}
+
+
 /* MAIN GAME */
 function playGame() {
+  updateGameTimer();
+
+  if (gameState !== "playing") {
+    return;
+  }
+
   moveCatcher();
 
   fallingObject.y += strawberrySpeed;
@@ -690,10 +763,14 @@ function playGame() {
     textFont("Fredoka");
     textStyle(BOLD);
     textSize(16);
-    text(affirmation, width / 2, 105);  
+    text(affirmation, width / 2, 105);
   }
 
+  drawGameTimer();
+  drawPauseButton();
+
   if (lives <= 0) {
+    gameOverReason = "lives";
     gameState = "gameover";
   }
 }
@@ -722,23 +799,30 @@ function drawPauseScreen() {
   textSize(15);
   text("Take a berry break!", width / 2, 150);
 
+  // Show remaining time.
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(18);
+  fill("#d93670");
+  text("TIME LEFT: " + ceil(remainingTime) + "s", width / 2, 170);
+
   // Resume button.
   fill("#e85d8c");
-  rect(105, 185, 190, 45, 14);
+  rect(105, 195, 190, 45, 14);
 
   fill("white");
   textFont("Fredoka");
   textStyle(BOLD);
   textSize(19);
-  text("RESUME", width / 2, 208);
+  text("RESUME", width / 2, 218);
 
   // Restart button.
   fill("#c77b9b");
-  rect(105, 245, 190, 45, 14);
+  rect(105, 250, 190, 45, 14);
 
   fill("white");
   textSize(19);
-  text("RESTART", width / 2, 268);
+  text("RESTART", width / 2, 273);
 
   fill("#754b5c");
   textFont("Quicksand");
@@ -783,9 +867,12 @@ function resumeGame() {
     backgroundTransitionStart += pausedDuration;
   }
 
-  // Freeze the floating score animations while paused.
+  // Freeze floating score animations while paused.
   animationStartTime += pausedDuration;
   comboBonusStartTime += pausedDuration;
+
+  // Reset the timer reference so paused time is not counted.
+  timerLastUpdate = millis();
 
   gameState = "playing";
 }
@@ -983,7 +1070,12 @@ function drawGameOverScreen() {
   textStyle(NORMAL);
   textSize(15);
   fill("#754b5c");
-  text("You used all your lives!", width / 2, 205);
+
+  if (gameOverReason === "time") {
+    text("Time's up!", width / 2, 205);
+  } else {
+    text("You used all your lives!", width / 2, 205);
+  }
 
   fill("#e85d8c");
   rect(105, 230, 190, 42, 15);
@@ -1068,14 +1160,26 @@ function mousePressed() {
     }
   }
 
+  // GAMEPLAY PAUSE BUTTON
+  else if (gameState === "playing") {
+    if (
+      mouseX > 320 &&
+      mouseX < 392 &&
+      mouseY > 8 &&
+      mouseY < 42
+    ) {
+      pauseGame();
+    }
+  }
+
   // PAUSE MENU BUTTONS
   else if (gameState === "paused") {
     // RESUME BUTTON
     if (
       mouseX > 105 &&
       mouseX < 295 &&
-      mouseY > 185 &&
-      mouseY < 230
+      mouseY > 195 &&
+      mouseY < 240
     ) {
       resumeGame();
     }
@@ -1084,8 +1188,8 @@ function mousePressed() {
     else if (
       mouseX > 105 &&
       mouseX < 295 &&
-      mouseY > 245 &&
-      mouseY < 290
+      mouseY > 250 &&
+      mouseY < 295
     ) {
       restartGame();
     }
@@ -1124,6 +1228,12 @@ function startGame() {
   comboBonus = false;
 
   comboStreak = 0;
+
+  // Reset the countdown for a new round.
+  remainingTime = gameTimeLimit;
+  timerLastUpdate = 0;
+
+  gameOverReason = "lives";
 
   applyDifficulty();
 
