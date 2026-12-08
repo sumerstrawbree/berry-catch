@@ -84,7 +84,9 @@ let backgroundTransitioning = false;
 // PREVENT DOUBLE INPUT FROM TOUCH + MOUSE
 let lastPointerActionTime = 0;
 
-// MOBILE FINGER DRAG
+// MOBILE MOVEMENT CONTROLS
+let mobileLeftPressed = false;
+let mobileRightPressed = false;
 let draggingCatcher = false;
 
 
@@ -669,6 +671,29 @@ function drawPauseButton() {
 }
 
 
+/* MOBILE ARROW CONTROLS */
+function drawMobileControls() {
+  // Left arrow
+  fill(255, 245, 250, 210);
+  stroke("#d93670");
+  strokeWeight(2);
+  circle(55, 365, 48);
+
+  // Right arrow
+  circle(345, 365, 48);
+
+  noStroke();
+  fill("#d93670");
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(25);
+  textAlign(CENTER, CENTER);
+
+  text("◀", 55, 365);
+  text("▶", 345, 365);
+}
+
+
 /* MAIN GAME */
 function playGame() {
   updateGameTimer();
@@ -770,9 +795,7 @@ function playGame() {
 
   drawGameTimer();
   drawPauseButton();
-
-  // Mobile arrow buttons removed.
-  // Mobile players move by dragging their finger.
+  drawMobileControls();
 
   if (lives <= 0) {
     gameOverReason = "lives";
@@ -834,14 +857,6 @@ function drawPauseScreen() {
 
 /* PAUSE AND RESUME CONTROLS */
 function keyPressed() {
-  // Prevent arrow keys from scrolling the page.
-  if (
-    keyCode === LEFT_ARROW ||
-    keyCode === RIGHT_ARROW
-  ) {
-    return false;
-  }
-
   if (key === "p" || key === "P") {
     if (gameState === "playing") {
       pauseGame();
@@ -850,8 +865,6 @@ function keyPressed() {
       resumeGame();
     }
   }
-
-  return false;
 }
 
 
@@ -860,6 +873,8 @@ function pauseGame() {
     return;
   }
 
+  mobileLeftPressed = false;
+  mobileRightPressed = false;
   draggingCatcher = false;
 
   pauseStartTime = millis();
@@ -911,18 +926,14 @@ function drawComboBonus() {
 
 /* PLAYER MOVEMENT */
 function moveCatcher() {
-  // DESKTOP: Left and right arrow keys.
-  // MOBILE: Movement is handled by touchMoved().
-
-  if (keyIsDown(LEFT_ARROW)) {
+  if (keyIsDown(LEFT_ARROW) || mobileLeftPressed) {
     catcher.x -= catcher.speed;
   }
 
-  if (keyIsDown(RIGHT_ARROW)) {
+  if (keyIsDown(RIGHT_ARROW) || mobileRightPressed) {
     catcher.x += catcher.speed;
   }
 
-  // Keep the character inside the canvas.
   catcher.x = constrain(
     catcher.x,
     catcher.w / 2,
@@ -1269,43 +1280,99 @@ function handlePointerPress(pointerX, pointerY) {
 
 /* DESKTOP MOUSE INPUT */
 function mousePressed() {
+  if (gameState === "playing") {
+    // Left arrow
+    if (
+      mouseX > 25 &&
+      mouseX < 85 &&
+      mouseY > 335 &&
+      mouseY < 395
+    ) {
+      mobileLeftPressed = true;
+      return false;
+    }
+
+    // Right arrow
+    if (
+      mouseX > 315 &&
+      mouseX < 375 &&
+      mouseY > 335 &&
+      mouseY < 395
+    ) {
+      mobileRightPressed = true;
+      return false;
+    }
+  }
+
   handlePointerPress(mouseX, mouseY);
   return false;
 }
 
 
+function mouseReleased() {
+  mobileLeftPressed = false;
+  mobileRightPressed = false;
+}
+
+
 /* MOBILE TOUCH INPUT */
 function touchStarted() {
-  if (gameState === "playing") {
+  if (touches.length > 0) {
     let x = touchX;
     let y = touchY;
 
-    // Keep the original pause button functional.
-    if (
-      x > 320 &&
-      x < 392 &&
-      y > 8 &&
-      y < 42
-    ) {
-      handlePointerPress(x, y);
-      draggingCatcher = false;
+    if (gameState === "playing") {
+      // Pause button
+      if (
+        x > 320 &&
+        x < 392 &&
+        y > 8 &&
+        y < 42
+      ) {
+        handlePointerPress(x, y);
+        return false;
+      }
+
+      // Left arrow
+      if (
+        x > 25 &&
+        x < 85 &&
+        y > 335 &&
+        y < 395
+      ) {
+        mobileLeftPressed = true;
+        mobileRightPressed = false;
+        draggingCatcher = false;
+        return false;
+      }
+
+      // Right arrow
+      if (
+        x > 315 &&
+        x < 375 &&
+        y > 335 &&
+        y < 395
+      ) {
+        mobileRightPressed = true;
+        mobileLeftPressed = false;
+        draggingCatcher = false;
+        return false;
+      }
+
+      // Drag the character
+      draggingCatcher = true;
+
+      catcher.x = constrain(
+        x,
+        catcher.w / 2,
+        width - catcher.w / 2
+      );
+
       return false;
     }
 
-    // Start dragging from anywhere on the game canvas.
-    draggingCatcher = true;
-
-    catcher.x = constrain(
-      x,
-      catcher.w / 2,
-      width - catcher.w / 2
-    );
-
-    return false;
+    handlePointerPress(x, y);
   }
-
-  // Menu buttons still work with mobile taps.
-  handlePointerPress(touchX, touchY);
 
   return false;
 }
@@ -1325,9 +1392,12 @@ function touchMoved() {
 }
 
 
-/* RELEASE MOBILE DRAG */
+/* RELEASE MOBILE CONTROLS */
 function touchEnded() {
+  mobileLeftPressed = false;
+  mobileRightPressed = false;
   draggingCatcher = false;
+
   return false;
 }
 
@@ -1344,6 +1414,8 @@ function startGame() {
 
   comboStreak = 0;
 
+  mobileLeftPressed = false;
+  mobileRightPressed = false;
   draggingCatcher = false;
 
   remainingTime = gameTimeLimit;
