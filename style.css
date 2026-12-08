@@ -1,18 +1,8 @@
-html,
-body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  overflow-x: hidden;
-  touch-action: none;
-}
-
 canvas {
   display: block;
   width: min(100vw, 400px);
   height: auto;
-  margin: 0 auto;
+  border: 2px solid #f3b5ca;
+  border-radius: 12px;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
 }
