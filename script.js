@@ -67,6 +67,10 @@ let affirmation = "";
 
 let minimumBerryDistance = 110;
 
+// RANDOM SPAWNING VARIABLES
+let lastFreshX = null;
+let lastRottenX = null;
+
 // PAUSE VARIABLES
 let pauseStartTime = 0;
 
@@ -121,14 +125,16 @@ function setup() {
     x: 100,
     y: -40,
     w: 40,
-    h: 40
+    h: 40,
+    speed: 3
   };
 
   rottenStrawberry = {
     x: 300,
     y: -200,
     w: 45,
-    h: 45
+    h: 45,
+    speed: 3
   };
 
   resetFreshStrawberry();
@@ -580,7 +586,6 @@ function drawPreparationScreen() {
   }
 
   if (elapsed >= preparationDuration) {
-    // The 90-second timer starts when actual gameplay begins.
     remainingTime = gameTimeLimit;
     timerLastUpdate = millis();
     gameState = "playing";
@@ -673,8 +678,9 @@ function playGame() {
 
   moveCatcher();
 
-  fallingObject.y += strawberrySpeed;
-  rottenStrawberry.y += rottenSpeed;
+  // Each strawberry uses its own randomized falling speed.
+  fallingObject.y += fallingObject.speed;
+  rottenStrawberry.y += rottenStrawberry.speed;
 
   drawCatcher();
 
@@ -709,7 +715,6 @@ function playGame() {
     plusOneY = fallingObject.y;
     animationStartTime = millis();
 
-    // Every 5 consecutive catches awards 5 bonus points.
     if (comboStreak % 5 === 0) {
       addPoints(5);
 
@@ -778,12 +783,10 @@ function playGame() {
 
 /* PAUSE MENU */
 function drawPauseScreen() {
-  // Dim the background.
   fill(70, 30, 50, 150);
   noStroke();
   rect(0, 0, width, height);
 
-  // Pause menu panel.
   fill(255, 245, 250);
   rect(45, 65, 310, 270, 20);
 
@@ -799,14 +802,12 @@ function drawPauseScreen() {
   textSize(15);
   text("Take a berry break!", width / 2, 150);
 
-  // Show remaining time.
   textFont("Fredoka");
   textStyle(BOLD);
   textSize(18);
   fill("#d93670");
   text("TIME LEFT: " + ceil(remainingTime) + "s", width / 2, 170);
 
-  // Resume button.
   fill("#e85d8c");
   rect(105, 195, 190, 45, 14);
 
@@ -816,7 +817,6 @@ function drawPauseScreen() {
   textSize(19);
   text("RESUME", width / 2, 218);
 
-  // Restart button.
   fill("#c77b9b");
   rect(105, 250, 190, 45, 14);
 
@@ -862,16 +862,13 @@ function resumeGame() {
 
   let pausedDuration = millis() - pauseStartTime;
 
-  // Freeze the day/night transition timer while paused.
   if (backgroundTransitioning) {
     backgroundTransitionStart += pausedDuration;
   }
 
-  // Freeze floating score animations while paused.
   animationStartTime += pausedDuration;
   comboBonusStartTime += pausedDuration;
 
-  // Reset the timer reference so paused time is not counted.
   timerLastUpdate = millis();
 
   gameState = "playing";
@@ -939,16 +936,23 @@ function isColliding(character, berry) {
 }
 
 
-/* STRAWBERRY SPAWNING WITH DISTANCE CHECK */
-function getSeparatedX(otherX) {
+/* RANDOMIZED STRAWBERRY POSITION */
+function getSeparatedX(otherX, previousX) {
   let newX;
   let attempts = 0;
 
   do {
     newX = random(30, width - 30);
     attempts++;
+
   } while (
-    abs(newX - otherX) < minimumBerryDistance &&
+    (
+      abs(newX - otherX) < minimumBerryDistance ||
+      (
+        previousX !== null &&
+        abs(newX - previousX) < 70
+      )
+    ) &&
     attempts < 100
   );
 
@@ -956,15 +960,47 @@ function getSeparatedX(otherX) {
 }
 
 
+/* RESET FRESH STRAWBERRY */
 function resetFreshStrawberry() {
-  fallingObject.x = getSeparatedX(rottenStrawberry.x);
-  fallingObject.y = -40;
+  let previousX = lastFreshX;
+
+  lastFreshX = fallingObject.x;
+
+  fallingObject.x = getSeparatedX(
+    rottenStrawberry.x,
+    previousX
+  );
+
+  // Random starting height.
+  fallingObject.y = -random(60, 260);
+
+  // Randomize speed for each new strawberry.
+  fallingObject.speed = random(
+    strawberrySpeed * 0.80,
+    strawberrySpeed * 1.25
+  );
 }
 
 
+/* RESET ROTTEN STRAWBERRY */
 function resetRottenStrawberry() {
-  rottenStrawberry.x = getSeparatedX(fallingObject.x);
-  rottenStrawberry.y = random(-300, -100);
+  let previousX = lastRottenX;
+
+  lastRottenX = rottenStrawberry.x;
+
+  rottenStrawberry.x = getSeparatedX(
+    fallingObject.x,
+    previousX
+  );
+
+  // Rotten strawberries use a different spawn-height range.
+  rottenStrawberry.y = -random(180, 500);
+
+  // Randomize speed independently from fresh strawberries.
+  rottenStrawberry.speed = random(
+    rottenSpeed * 0.80,
+    rottenSpeed * 1.25
+  );
 }
 
 
@@ -1174,7 +1210,6 @@ function mousePressed() {
 
   // PAUSE MENU BUTTONS
   else if (gameState === "paused") {
-    // RESUME BUTTON
     if (
       mouseX > 105 &&
       mouseX < 295 &&
@@ -1184,7 +1219,6 @@ function mousePressed() {
       resumeGame();
     }
 
-    // RESTART BUTTON
     else if (
       mouseX > 105 &&
       mouseX < 295 &&
@@ -1229,7 +1263,6 @@ function startGame() {
 
   comboStreak = 0;
 
-  // Reset the countdown for a new round.
   remainingTime = gameTimeLimit;
   timerLastUpdate = 0;
 
@@ -1240,6 +1273,10 @@ function startGame() {
   currentBackgroundMode = "day";
   targetBackgroundMode = "day";
   backgroundTransitioning = false;
+
+  // Clear previous spawn positions for a fresh round.
+  lastFreshX = null;
+  lastRottenX = null;
 
   resetFreshStrawberry();
   resetRottenStrawberry();
