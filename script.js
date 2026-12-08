@@ -32,11 +32,9 @@ let rottenStrawberry;
 let score = 0;
 let lives = 5;
 
-// HIGH SCORE VARIABLES
 let highScore = 0;
 let highScoreStorageKey = "berryCatchHighScore";
 
-// COMBO VARIABLES
 let comboStreak = 0;
 let comboBonus = false;
 let comboBonusStartTime = 0;
@@ -67,25 +65,24 @@ let affirmation = "";
 
 let minimumBerryDistance = 110;
 
-// RANDOM SPAWNING VARIABLES
 let lastFreshX = null;
 let lastRottenX = null;
 
-// PAUSE VARIABLES
 let pauseStartTime = 0;
 
-// TIMER VARIABLES
 let gameTimeLimit = 90;
 let remainingTime = 90;
 let timerLastUpdate = 0;
 let gameOverReason = "lives";
 
-// DAY/NIGHT TRANSITION VARIABLES
 let currentBackgroundMode = "day";
 let targetBackgroundMode = "day";
 let backgroundTransitionStart = 0;
 let backgroundTransitionDuration = 2000;
 let backgroundTransitioning = false;
+
+// PREVENT DOUBLE INPUT FROM TOUCH + MOUSE
+let lastPointerActionTime = 0;
 
 
 /* PRELOAD */
@@ -172,7 +169,6 @@ function updateHighScore() {
 }
 
 
-/* ADD POINTS */
 function addPoints(points) {
   score += points;
   updateHighScore();
@@ -678,7 +674,6 @@ function playGame() {
 
   moveCatcher();
 
-  // Each strawberry uses its own randomized falling speed.
   fallingObject.y += fallingObject.speed;
   rottenStrawberry.y += rottenStrawberry.speed;
 
@@ -704,7 +699,6 @@ function playGame() {
     );
   }
 
-  // CATCH FRESH STRAWBERRY
   if (isColliding(catcher, fallingObject)) {
     addPoints(1);
 
@@ -736,7 +730,6 @@ function playGame() {
     resetFreshStrawberry();
   }
 
-  // CATCH ROTTEN STRAWBERRY
   if (isColliding(catcher, rottenStrawberry)) {
     loseLife(rottenStrawberry.x, rottenStrawberry.y);
 
@@ -745,7 +738,6 @@ function playGame() {
     resetRottenStrawberry();
   }
 
-  // MISS FRESH STRAWBERRY
   if (fallingObject.y - fallingObject.h / 2 > height) {
     loseLife(fallingObject.x, height - 15);
 
@@ -754,7 +746,6 @@ function playGame() {
     resetFreshStrawberry();
   }
 
-  // MISSING ROTTEN STRAWBERRIES DOES NOT COST A LIFE.
   if (rottenStrawberry.y - rottenStrawberry.h / 2 > height) {
     resetRottenStrawberry();
   }
@@ -960,7 +951,6 @@ function getSeparatedX(otherX, previousX) {
 }
 
 
-/* RESET FRESH STRAWBERRY */
 function resetFreshStrawberry() {
   let previousX = lastFreshX;
 
@@ -971,10 +961,8 @@ function resetFreshStrawberry() {
     previousX
   );
 
-  // Random starting height.
   fallingObject.y = -random(60, 260);
 
-  // Randomize speed for each new strawberry.
   fallingObject.speed = random(
     strawberrySpeed * 0.80,
     strawberrySpeed * 1.25
@@ -982,7 +970,6 @@ function resetFreshStrawberry() {
 }
 
 
-/* RESET ROTTEN STRAWBERRY */
 function resetRottenStrawberry() {
   let previousX = lastRottenX;
 
@@ -993,10 +980,8 @@ function resetRottenStrawberry() {
     previousX
   );
 
-  // Rotten strawberries use a different spawn-height range.
   rottenStrawberry.y = -random(180, 500);
 
-  // Randomize speed independently from fresh strawberries.
   rottenStrawberry.speed = random(
     rottenSpeed * 0.80,
     rottenSpeed * 1.25
@@ -1131,15 +1116,22 @@ function drawGameOverScreen() {
 }
 
 
-/* MOUSE CONTROLS */
-function mousePressed() {
+/* SHARED MOUSE AND TOUCH CONTROLS */
+function handlePointerPress(pointerX, pointerY) {
+  // Prevent accidental duplicate input.
+  if (millis() - lastPointerActionTime < 250) {
+    return;
+  }
+
+  lastPointerActionTime = millis();
+
   // HOME SCREEN
   if (gameState === "start") {
     if (
-      mouseX > 115 &&
-      mouseX < 285 &&
-      mouseY > 305 &&
-      mouseY < 348
+      pointerX > 115 &&
+      pointerX < 285 &&
+      pointerY > 305 &&
+      pointerY < 348
     ) {
       gameState = "characterSelect";
     }
@@ -1153,20 +1145,20 @@ function mousePressed() {
       let cardX = 8 + i * 96;
 
       if (
-        mouseX > cardX &&
-        mouseX < cardX + 87 &&
-        mouseY > cardY &&
-        mouseY < cardY + 195
+        pointerX > cardX &&
+        pointerX < cardX + 87 &&
+        pointerY > cardY &&
+        pointerY < cardY + 195
       ) {
         selectedCharacter = i;
       }
     }
 
     if (
-      mouseX > 115 &&
-      mouseX < 285 &&
-      mouseY > 325 &&
-      mouseY < 368
+      pointerX > 115 &&
+      pointerX < 285 &&
+      pointerY > 325 &&
+      pointerY < 368
     ) {
       gameState = "difficultySelect";
     }
@@ -1174,23 +1166,23 @@ function mousePressed() {
 
   // DIFFICULTY SELECTION
   else if (gameState === "difficultySelect") {
-    if (mouseX > 65 && mouseX < 335) {
-      if (mouseY > 125 && mouseY < 183) {
+    if (pointerX > 65 && pointerX < 335) {
+      if (pointerY > 125 && pointerY < 183) {
         selectedDifficulty = "easy";
 
-      } else if (mouseY > 190 && mouseY < 248) {
+      } else if (pointerY > 190 && pointerY < 248) {
         selectedDifficulty = "medium";
 
-      } else if (mouseY > 255 && mouseY < 313) {
+      } else if (pointerY > 255 && pointerY < 313) {
         selectedDifficulty = "hard";
       }
     }
 
     if (
-      mouseX > 115 &&
-      mouseX < 285 &&
-      mouseY > 335 &&
-      mouseY < 373
+      pointerX > 115 &&
+      pointerX < 285 &&
+      pointerY > 335 &&
+      pointerY < 373
     ) {
       startGame();
     }
@@ -1199,10 +1191,10 @@ function mousePressed() {
   // GAMEPLAY PAUSE BUTTON
   else if (gameState === "playing") {
     if (
-      mouseX > 320 &&
-      mouseX < 392 &&
-      mouseY > 8 &&
-      mouseY < 42
+      pointerX > 320 &&
+      pointerX < 392 &&
+      pointerY > 8 &&
+      pointerY < 42
     ) {
       pauseGame();
     }
@@ -1211,19 +1203,18 @@ function mousePressed() {
   // PAUSE MENU BUTTONS
   else if (gameState === "paused") {
     if (
-      mouseX > 105 &&
-      mouseX < 295 &&
-      mouseY > 195 &&
-      mouseY < 240
+      pointerX > 105 &&
+      pointerX < 295 &&
+      pointerY > 195 &&
+      pointerY < 240
     ) {
       resumeGame();
-    }
 
-    else if (
-      mouseX > 105 &&
-      mouseX < 295 &&
-      mouseY > 250 &&
-      mouseY < 295
+    } else if (
+      pointerX > 105 &&
+      pointerX < 295 &&
+      pointerY > 250 &&
+      pointerY < 295
     ) {
       restartGame();
     }
@@ -1232,22 +1223,39 @@ function mousePressed() {
   // GAME OVER BUTTONS
   else if (gameState === "gameover") {
     if (
-      mouseX > 105 &&
-      mouseX < 295 &&
-      mouseY > 230 &&
-      mouseY < 272
+      pointerX > 105 &&
+      pointerX < 295 &&
+      pointerY > 230 &&
+      pointerY < 272
     ) {
       restartGame();
 
     } else if (
-      mouseX > 75 &&
-      mouseX < 325 &&
-      mouseY > 285 &&
-      mouseY < 327
+      pointerX > 75 &&
+      pointerX < 325 &&
+      pointerY > 285 &&
+      pointerY < 327
     ) {
       gameState = "characterSelect";
     }
   }
+}
+
+
+/* DESKTOP MOUSE INPUT */
+function mousePressed() {
+  handlePointerPress(mouseX, mouseY);
+}
+
+
+/* MOBILE TOUCH INPUT */
+function touchStarted() {
+  if (touches.length > 0) {
+    handlePointerPress(touchX, touchY);
+  }
+
+  // Prevent browser scrolling and duplicate touch behavior.
+  return false;
 }
 
 
@@ -1274,7 +1282,6 @@ function startGame() {
   targetBackgroundMode = "day";
   backgroundTransitioning = false;
 
-  // Clear previous spawn positions for a fresh round.
   lastFreshX = null;
   lastRottenX = null;
 
