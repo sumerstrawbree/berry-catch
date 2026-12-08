@@ -823,7 +823,7 @@ function drawPauseScreen() {
   textFont("Quicksand");
   textStyle(NORMAL);
   textSize(15);
-  text("Take a berry break!", width / 2, 150);
+  text("Take a break!", width / 2, 150);
 
   textFont("Fredoka");
   textStyle(BOLD);
