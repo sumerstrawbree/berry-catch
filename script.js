@@ -300,7 +300,7 @@ function drawStartScreen() {
   textStyle(BOLD);
   textSize(35);
   fill("#d93670");
-  text("Sumer Strawbree", width / 2, 145);
+  text("Sumer Strawbree's", width / 2, 145);
 
   textFont("Quicksand");
   textStyle(NORMAL);
@@ -310,7 +310,7 @@ function drawStartScreen() {
 
   textSize(14);
   fill("#754b5c");
-  text("Catch the strawberries!", width / 2, 235);
+  text("Catch the fresh strawberries!", width / 2, 235);
   text("Avoid the rotten ones!", width / 2, 257);
 
   textFont("Fredoka");
@@ -326,7 +326,7 @@ function drawStartScreen() {
   textStyle(BOLD);
   textSize(19);
   fill("white");
-  text("START GAME", width / 2, 327);
+  text("START", width / 2, 327);
 }
 
 
@@ -341,12 +341,6 @@ function drawCharacterSelectScreen() {
   textStyle(BOLD);
   textSize(27);
   text("Choose Your Character", width / 2, 52);
-
-  textFont("Quicksand");
-  textStyle(NORMAL);
-  textSize(13);
-  fill("#754b5c");
-  text("Select your berry-catching buddy!", width / 2, 79);
 
   let cardWidth = 87;
   let cardHeight = 195;
@@ -429,30 +423,21 @@ function drawDifficultySelectScreen() {
   textFont("Fredoka");
   textStyle(BOLD);
   textSize(29);
-  text("Choose Difficulty", width / 2, 70);
-
-  textFont("Quicksand");
-  textStyle(NORMAL);
-  textSize(13);
-  fill("#754b5c");
-  text("How challenging should your game be?", width / 2, 98);
+  text("Choose Your Difficulty", width / 2, 70);
 
   let difficulties = [
     {
       name: "EASY",
-      description: "Original falling speed",
       y: 125,
       color: "#86bd91"
     },
     {
       name: "MEDIUM",
-      description: "A balanced challenge",
       y: 190,
       color: "#e9a45f"
     },
     {
       name: "HARD",
-      description: "Faster falling strawberries",
       y: 255,
       color: "#e5788e"
     }
