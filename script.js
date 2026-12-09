@@ -6,23 +6,36 @@ let nightBackgroundImg;
 let fallingObjectImg;
 let rottenStrawberryImg;
 
+// BOOK COVER BONUS ASSETS
+let bookCoverImages = [];
+let bookCoverFiles = ["BBB.png", "GU.png", "MCGU.png", "OLY.png"];
+let bookBonus = null;
+let nextBookDropTime = 0;
+let bookBonusAnimation = false;
+let bookBonusAnimationStartTime = 0;
+let bookBonusAnimationX = 0;
+let bookBonusAnimationY = 0;
+let bookBonusMessage = "";
+
 let characterImages = [];
 
 let characterNames = [
-  "Mastermind Statements",
+  "The Bully",
+  "Mya",
   "Sumer Strawbree",
   "EJJ",
   "Hamster Buddy"
 ];
 
 let characterFiles = [
-  "BUG.png",
+  "bully.png",
+  "Mya.png",
   "SumerStrawbree.png",
   "EJJ.png",
   "HamsterBuddy.png"
 ];
 
-let selectedCharacter = 1;
+let selectedCharacter = 2;
 let selectedDifficulty = "medium";
 
 let catcher;
@@ -81,14 +94,13 @@ let backgroundTransitionStart = 0;
 let backgroundTransitionDuration = 2000;
 let backgroundTransitioning = false;
 
-// CANVAS AND INPUT
-let gameCanvas;
+// PREVENT DOUBLE INPUT FROM TOUCH + MOUSE
+let lastPointerActionTime = 0;
 
+// MOBILE MOVEMENT CONTROLS
+let mobileLeftPressed = false;
+let mobileRightPressed = false;
 let draggingCatcher = false;
-let lastTouchActionTime = 0;
-
-let leftArrowPressed = false;
-let rightArrowPressed = false;
 
 
 /* PRELOAD */
@@ -101,6 +113,10 @@ function preload() {
   fallingObjectImg = loadImage("assets/Strawberry.png");
   rottenStrawberryImg = loadImage("assets/Rottenstrawberry.png");
 
+  for (let i = 0; i < bookCoverFiles.length; i++) {
+    bookCoverImages[i] = loadImage("assets/" + bookCoverFiles[i]);
+  }
+
   for (let i = 0; i < characterFiles.length; i++) {
     characterImages[i] = loadImage("assets/" + characterFiles[i]);
   }
@@ -109,11 +125,7 @@ function preload() {
 
 /* SETUP */
 function setup() {
-  gameCanvas = createCanvas(400, 400);
-
-  gameCanvas.elt.style.touchAction = "none";
-  gameCanvas.elt.style.userSelect = "none";
-  gameCanvas.elt.style.webkitUserSelect = "none";
+  createCanvas(400, 400);
 
   textAlign(CENTER, CENTER);
   imageMode(CENTER);
@@ -218,6 +230,9 @@ function draw() {
 
   } else if (gameState === "difficultySelect") {
     drawDifficultySelectScreen();
+
+  } else if (gameState === "instructions") {
+    drawInstructionsScreen();
 
   } else if (gameState === "loading") {
     drawLoadingScreen();
@@ -349,15 +364,18 @@ function drawCharacterSelectScreen() {
   fill("#d93670");
   textFont("Fredoka");
   textStyle(BOLD);
-  textSize(27);
+  textSize(25);
   text("Choose Your Character", width / 2, 52);
 
-  let cardWidth = 87;
+  // Five cards fit evenly across the 400px game canvas.
+  let cardWidth = 70;
   let cardHeight = 195;
   let cardY = 105;
+  let gap = 7;
+  let startX = 11;
 
   for (let i = 0; i < characterImages.length; i++) {
-    let cardX = 8 + i * 96;
+    let cardX = startX + i * (cardWidth + gap);
 
     if (selectedCharacter === i) {
       stroke("#e85d8c");
@@ -369,15 +387,15 @@ function drawCharacterSelectScreen() {
       fill("#fffafd");
     }
 
-    rect(cardX, cardY, cardWidth, cardHeight, 12);
+    rect(cardX, cardY, cardWidth, cardHeight, 10);
 
     if (characterImages[i]) {
       image(
         characterImages[i],
         cardX + cardWidth / 2,
-        cardY + 73,
-        75,
-        90
+        cardY + 72,
+        62,
+        86
       );
     }
 
@@ -385,28 +403,27 @@ function drawCharacterSelectScreen() {
     fill("#754b5c");
     textFont("Quicksand");
     textStyle(BOLD);
-    textSize(11);
+    textSize(9);
 
-    if (i === 0) {
-      text("Mastermind", cardX + cardWidth / 2, cardY + 140);
-      text("Statements", cardX + cardWidth / 2, cardY + 154);
+    let labelLines = {
+      "The Bully": ["The", "Bully"],
+      "Mya": ["Mya"],
+      "Sumer Strawbree": ["Sumer", "Strawbree"],
+      "EJJ": ["EJJ"],
+      "Hamster Buddy": ["Hamster", "Buddy"]
+    }[characterNames[i]] || [characterNames[i]];
 
-    } else if (i === 1) {
-      text("Sumer", cardX + cardWidth / 2, cardY + 140);
-      text("Strawbree", cardX + cardWidth / 2, cardY + 154);
-
-    } else if (i === 2) {
-      text("EJJ", cardX + cardWidth / 2, cardY + 147);
-
-    } else if (i === 3) {
-      text("Hamster", cardX + cardWidth / 2, cardY + 140);
-      text("Buddy", cardX + cardWidth / 2, cardY + 154);
+    if (labelLines.length === 1) {
+      text(labelLines[0], cardX + cardWidth / 2, cardY + 145);
+    } else {
+      text(labelLines[0], cardX + cardWidth / 2, cardY + 139);
+      text(labelLines[1], cardX + cardWidth / 2, cardY + 153);
     }
 
     if (selectedCharacter === i) {
       fill("#d93670");
       textFont("Fredoka");
-      textSize(12);
+      textSize(10);
       text("SELECTED", cardX + cardWidth / 2, cardY + 179);
     }
   }
@@ -516,6 +533,55 @@ function drawDifficultySelectScreen() {
   textSize(18);
   textAlign(CENTER, CENTER);
   text("PLAY", width / 2, 364);
+}
+
+
+/* PRE-GAME INSTRUCTIONS */
+function drawInstructionsScreen() {
+  fill(255, 245, 250);
+  noStroke();
+  rect(22, 28, 356, 344, 20);
+
+  fill("#d93670");
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(27);
+  text("How to Play", width / 2, 65);
+
+  fill("#754b5c");
+  textFont("Quicksand");
+  textStyle(BOLD);
+  textSize(15);
+  text("Goal: Catch as many fresh strawberries", width / 2, 108);
+  text("as you can before the time runs out!", width / 2, 130);
+
+  textAlign(LEFT, CENTER);
+  textSize(14);
+  fill("#35a85b");
+  text("🍓  Fresh strawberry: +1 point", 55, 178);
+
+  fill("#d94b59");
+  text("🍂  Rotten strawberry: Lose 1 life", 55, 211);
+
+  fill("#b477d1");
+  text("📚  Book cover: +10 bonus points!", 55, 244);
+
+  fill("#754b5c");
+  textFont("Quicksand");
+  textStyle(NORMAL);
+  textSize(12);
+  text("Books appear once in a while, so keep", 55, 277);
+  text("your eyes open for a surprise bonus!", 55, 294);
+
+  textAlign(CENTER, CENTER);
+  fill("#e85d8c");
+  rect(105, 320, 190, 40, 14);
+
+  fill("white");
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(17);
+  text("LET'S PLAY!", width / 2, 340);
 }
 
 
@@ -676,6 +742,127 @@ function drawPauseButton() {
 }
 
 
+/* MOBILE ARROW CONTROLS */
+function drawMobileControls() {
+  // Left arrow
+  fill(255, 245, 250, 210);
+  stroke("#d93670");
+  strokeWeight(2);
+  circle(55, 365, 48);
+
+  // Right arrow
+  circle(345, 365, 48);
+
+  noStroke();
+  fill("#d93670");
+  textFont("Fredoka");
+  textStyle(BOLD);
+  textSize(25);
+  textAlign(CENTER, CENTER);
+
+  text("◀", 55, 365);
+  text("▶", 345, 365);
+}
+
+
+/* BOOK COVER BONUS DROP */
+function updateBookBonus() {
+  if (bookBonus === null) {
+    if (millis() >= nextBookDropTime) {
+      let coverIndex = floor(random(bookCoverImages.length));
+
+      bookBonus = {
+        x: random(38, width - 38),
+        y: -55,
+        w: 54,
+        h: 66,
+        speed: random(2.5, 3.5),
+        image: bookCoverImages[coverIndex],
+        title: ["Black, Brown and Beautiful", "Glow Up",
+                "My Career Glow Up", "I Am an Olympian"][coverIndex]
+      };
+    }
+    return;
+  }
+
+  bookBonus.y += bookBonus.speed;
+
+  if (bookBonus.image) {
+    image(
+      bookBonus.image,
+      bookBonus.x,
+      bookBonus.y,
+      bookBonus.w,
+      bookBonus.h
+    );
+  } else {
+    fill("#f7c9dc");
+    stroke("#d93670");
+    strokeWeight(2);
+    rect(
+      bookBonus.x - bookBonus.w / 2,
+      bookBonus.y - bookBonus.h / 2,
+      bookBonus.w,
+      bookBonus.h,
+      5
+    );
+    noStroke();
+    fill("#754b5c");
+    textFont("Fredoka");
+    textStyle(BOLD);
+    textSize(8);
+    text("BOOK", bookBonus.x, bookBonus.y);
+  }
+
+  if (isColliding(catcher, bookBonus)) {
+    addPoints(10);
+
+    bookBonusAnimation = true;
+    bookBonusAnimationStartTime = millis();
+    bookBonusAnimationX = bookBonus.x;
+    bookBonusAnimationY = bookBonus.y;
+    bookBonusMessage = random([
+      "BOOK BONUS! +10",
+      "A PAGE-TURNING BONUS! +10",
+      "KNOWLEDGE IS POWER! +10",
+      "GLOW UP BONUS! +10"
+    ]);
+
+    bookBonus = null;
+    nextBookDropTime = millis() + random(12000, 18000);
+    return;
+  }
+
+  if (bookBonus.y - bookBonus.h / 2 > height) {
+    bookBonus = null;
+    nextBookDropTime = millis() + random(8000, 14000);
+  }
+}
+
+
+function drawBookBonusAnimation() {
+  if (!bookBonusAnimation) {
+    return;
+  }
+
+  let elapsed = millis() - bookBonusAnimationStartTime;
+
+  if (elapsed < 1100) {
+    fill("#a64ac9");
+    textFont("Fredoka");
+    textStyle(BOLD);
+    textSize(18);
+    text(
+      bookBonusMessage,
+      bookBonusAnimationX,
+      bookBonusAnimationY - elapsed / 24
+    );
+  } else {
+    bookBonusAnimation = false;
+  }
+}
+
+
 /* MAIN GAME */
 function playGame() {
   updateGameTimer();
@@ -710,6 +897,8 @@ function playGame() {
       rottenStrawberry.h
     );
   }
+
+  updateBookBonus();
 
   if (isColliding(catcher, fallingObject)) {
     addPoints(1);
@@ -765,6 +954,7 @@ function playGame() {
   drawScoreboard();
   drawAnimations();
   drawComboBonus();
+  drawBookBonusAnimation();
 
   if (affirmation !== "") {
     fill("white");
@@ -777,6 +967,7 @@ function playGame() {
 
   drawGameTimer();
   drawPauseButton();
+  drawMobileControls();
 
   if (lives <= 0) {
     gameOverReason = "lives";
@@ -836,18 +1027,8 @@ function drawPauseScreen() {
 }
 
 
-/* PAUSE AND KEYBOARD CONTROLS */
+/* PAUSE AND RESUME CONTROLS */
 function keyPressed() {
-  if (keyCode === LEFT_ARROW) {
-    leftArrowPressed = true;
-    return false;
-  }
-
-  if (keyCode === RIGHT_ARROW) {
-    rightArrowPressed = true;
-    return false;
-  }
-
   if (key === "p" || key === "P") {
     if (gameState === "playing") {
       pauseGame();
@@ -856,23 +1037,6 @@ function keyPressed() {
       resumeGame();
     }
   }
-
-  return false;
-}
-
-
-function keyReleased() {
-  if (keyCode === LEFT_ARROW) {
-    leftArrowPressed = false;
-    return false;
-  }
-
-  if (keyCode === RIGHT_ARROW) {
-    rightArrowPressed = false;
-    return false;
-  }
-
-  return false;
 }
 
 
@@ -881,6 +1045,8 @@ function pauseGame() {
     return;
   }
 
+  mobileLeftPressed = false;
+  mobileRightPressed = false;
   draggingCatcher = false;
 
   pauseStartTime = millis();
@@ -901,6 +1067,7 @@ function resumeGame() {
 
   animationStartTime += pausedDuration;
   comboBonusStartTime += pausedDuration;
+  bookBonusAnimationStartTime += pausedDuration;
 
   timerLastUpdate = millis();
 
@@ -932,11 +1099,11 @@ function drawComboBonus() {
 
 /* PLAYER MOVEMENT */
 function moveCatcher() {
-  if (leftArrowPressed || keyIsDown(LEFT_ARROW)) {
+  if (keyIsDown(LEFT_ARROW) || mobileLeftPressed) {
     catcher.x -= catcher.speed;
   }
 
-  if (rightArrowPressed || keyIsDown(RIGHT_ARROW)) {
+  if (keyIsDown(RIGHT_ARROW) || mobileRightPressed) {
     catcher.x += catcher.speed;
   }
 
@@ -1158,41 +1325,15 @@ function drawGameOverScreen() {
 }
 
 
-/* CONVERT SCREEN POSITION TO GAME CANVAS POSITION */
-function getCanvasPointerPosition(event) {
-  let rect = gameCanvas.elt.getBoundingClientRect();
-
-  let clientX;
-  let clientY;
-
-  if (event && event.changedTouches && event.changedTouches.length > 0) {
-    clientX = event.changedTouches[0].clientX;
-    clientY = event.changedTouches[0].clientY;
-
-  } else if (event && event.touches && event.touches.length > 0) {
-    clientX = event.touches[0].clientX;
-    clientY = event.touches[0].clientY;
-
-  } else if (event && typeof event.clientX === "number") {
-    clientX = event.clientX;
-    clientY = event.clientY;
-
-  } else {
-    return {
-      x: mouseX,
-      y: mouseY
-    };
-  }
-
-  return {
-    x: (clientX - rect.left) * (width / rect.width),
-    y: (clientY - rect.top) * (height / rect.height)
-  };
-}
-
-
 /* SHARED MOUSE AND TOUCH CONTROLS */
 function handlePointerPress(pointerX, pointerY) {
+  // Prevent accidental duplicate input.
+  if (millis() - lastPointerActionTime < 250) {
+    return;
+  }
+
+  lastPointerActionTime = millis();
+
   // HOME SCREEN
   if (gameState === "start") {
     if (
@@ -1210,11 +1351,11 @@ function handlePointerPress(pointerX, pointerY) {
     let cardY = 105;
 
     for (let i = 0; i < characterImages.length; i++) {
-      let cardX = 8 + i * 96;
+      let cardX = 11 + i * 77;
 
       if (
         pointerX > cardX &&
-        pointerX < cardX + 87 &&
+        pointerX < cardX + 70 &&
         pointerY > cardY &&
         pointerY < cardY + 195
       ) {
@@ -1251,6 +1392,18 @@ function handlePointerPress(pointerX, pointerY) {
       pointerX < 285 &&
       pointerY > 345 &&
       pointerY < 383
+    ) {
+      gameState = "instructions";
+    }
+  }
+
+  // PRE-GAME INSTRUCTIONS
+  else if (gameState === "instructions") {
+    if (
+      pointerX > 105 &&
+      pointerX < 295 &&
+      pointerY > 320 &&
+      pointerY < 360
     ) {
       startGame();
     }
@@ -1310,67 +1463,111 @@ function handlePointerPress(pointerX, pointerY) {
 }
 
 
-/* DESKTOP MOUSE INPUT */
-function mousePressed(event) {
-  // Ignore the synthetic mouse click that can follow a mobile touch.
-  if (millis() - lastTouchActionTime < 700) {
-    return false;
+/* MOUSE INPUT (FALLBACK FOR TESTING ON DESKTOP) */
+function mousePressed() {
+  if (gameState === "playing") {
+    // Left arrow
+    if (
+      mouseX > 25 &&
+      mouseX < 85 &&
+      mouseY > 335 &&
+      mouseY < 395
+    ) {
+      mobileLeftPressed = true;
+      return false;
+    }
+
+    // Right arrow
+    if (
+      mouseX > 315 &&
+      mouseX < 375 &&
+      mouseY > 335 &&
+      mouseY < 395
+    ) {
+      mobileRightPressed = true;
+      return false;
+    }
   }
 
-  let position = getCanvasPointerPosition(event);
-
-  handlePointerPress(position.x, position.y);
-
+  handlePointerPress(mouseX, mouseY);
   return false;
 }
 
 
+function mouseReleased() {
+  mobileLeftPressed = false;
+  mobileRightPressed = false;
+}
+
+
 /* MOBILE TOUCH INPUT */
-function touchStarted(event) {
-  lastTouchActionTime = millis();
+function touchStarted() {
+  if (touches.length > 0) {
+    let x = touchX;
+    let y = touchY;
 
-  let position = getCanvasPointerPosition(event);
-  let x = position.x;
-  let y = position.y;
+    if (gameState === "playing") {
+      // Pause button
+      if (
+        x > 320 &&
+        x < 392 &&
+        y > 8 &&
+        y < 42
+      ) {
+        handlePointerPress(x, y);
+        return false;
+      }
 
-  if (gameState === "playing") {
-    // Keep the pause button working.
-    if (
-      x > 320 &&
-      x < 392 &&
-      y > 8 &&
-      y < 42
-    ) {
-      handlePointerPress(x, y);
+      // Left arrow
+      if (
+        x > 25 &&
+        x < 85 &&
+        y > 335 &&
+        y < 395
+      ) {
+        mobileLeftPressed = true;
+        mobileRightPressed = false;
+        draggingCatcher = false;
+        return false;
+      }
+
+      // Right arrow
+      if (
+        x > 315 &&
+        x < 375 &&
+        y > 335 &&
+        y < 395
+      ) {
+        mobileRightPressed = true;
+        mobileLeftPressed = false;
+        draggingCatcher = false;
+        return false;
+      }
+
+      // Drag the character
+      draggingCatcher = true;
+
+      catcher.x = constrain(
+        x,
+        catcher.w / 2,
+        width - catcher.w / 2
+      );
+
       return false;
     }
 
-    // Begin dragging the character.
-    draggingCatcher = true;
-
-    catcher.x = constrain(
-      x,
-      catcher.w / 2,
-      width - catcher.w / 2
-    );
-
-    return false;
+    handlePointerPress(x, y);
   }
-
-  // Handle Start, Next, Play, and menu buttons.
-  handlePointerPress(x, y);
 
   return false;
 }
 
 
 /* DRAG CHARACTER WITH FINGER */
-function touchMoved(event) {
+function touchMoved() {
   if (gameState === "playing" && draggingCatcher) {
-    let position = getCanvasPointerPosition(event);
-
     catcher.x = constrain(
-      position.x,
+      touchX,
       catcher.w / 2,
       width - catcher.w / 2
     );
@@ -1380,8 +1577,10 @@ function touchMoved(event) {
 }
 
 
-/* RELEASE MOBILE FINGER */
+/* RELEASE MOBILE CONTROLS */
 function touchEnded() {
+  mobileLeftPressed = false;
+  mobileRightPressed = false;
   draggingCatcher = false;
 
   return false;
@@ -1397,12 +1596,16 @@ function startGame() {
   plusOne = false;
   minusOne = false;
   comboBonus = false;
+  bookBonus = null;
+  bookBonusAnimation = false;
+  bookBonusMessage = "";
+  nextBookDropTime = millis() + random(8000, 14000);
 
   comboStreak = 0;
 
+  mobileLeftPressed = false;
+  mobileRightPressed = false;
   draggingCatcher = false;
-  leftArrowPressed = false;
-  rightArrowPressed = false;
 
   remainingTime = gameTimeLimit;
   timerLastUpdate = 0;
@@ -1431,4 +1634,4 @@ function startGame() {
 /* RESTART GAME */
 function restartGame() {
   startGame();
-}
+} 
